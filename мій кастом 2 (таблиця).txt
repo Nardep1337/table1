@@ -14,6 +14,8 @@ cmfLength    = input.int(20, "CMF Length")
 hurstLen     = input.int(200, "Hurst Lookback", minval=50)
 table_pos    = input.string("Top Right", "Table Position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"])
 
+showChartSignals = input.bool(true, "Show Chart Signals")
+
 // === Functions ===
 // StochRSI %K
 f_stochrsi() =>
@@ -61,9 +63,23 @@ f_cmf(length) =>
     mfv = ((close - low) - (high - close)) / (high - low) * volume
     ta.sma(mfv, length) / ta.sma(volume, length)
 
+// Draw BUY/SELL label for a given signal on the current bar
+f_draw_chart_signal(existing, sig, tag, yBuy, ySell) =>
+    if not na(existing)
+        label.delete(existing)
+    sig == "BUY" ? label.new(bar_index, yBuy, tag + " BUY", style=label.style_label_up, size=size.tiny, color=color.new(color.green, 0), textcolor=color.white) :
+     sig == "SELL" ? label.new(bar_index, ySell, tag + " SELL", style=label.style_label_down, size=size.tiny, color=color.new(color.red, 0), textcolor=color.white) : na
+
 // === Table ===
 pos = table_pos == "Top Right" ? position.top_right : table_pos == "Top Left" ? position.top_left : table_pos == "Bottom Right" ? position.bottom_right : position.bottom_left
 var table t = table.new(pos, 10, 6, border_width=1, frame_color=color.gray)
+
+// Persistent labels for chart signals
+var label lbl1 = na
+var label lbl5 = na
+var label lbl15 = na
+var label lbl1h = na
+var label lbl4h = na
 
 // Header
 table.cell(t, 0, 0, "TF", text_color=color.white)
@@ -180,3 +196,14 @@ if barstate.islast
               (hurst4h > 0.55 ? 1 : hurst4h < 0.45 ? -1 : 0)
     signal4h = score4h > 2 and highvol4h ? "BUY" : score4h < -2 and highvol4h ? "SELL" : "WAIT"
     f_draw_row("4H", rsi4h, stoch4h, mom4h, super4h, highvol4h, cmf4h, hurst4h, score4h, signal4h, 5)
+
+    // Draw chart signals instantly on the current bar
+    if showChartSignals
+        atrNow = ta.atr(superPeriod)
+        buyBase = low - atrNow * 0.4
+        sellBase = high + atrNow * 0.4
+        lbl1 := f_draw_chart_signal(lbl1, signal1, "1M", buyBase - atrNow * 0.00, sellBase + atrNow * 0.00)
+        lbl5 := f_draw_chart_signal(lbl5, signal5, "5M", buyBase - atrNow * 0.25, sellBase + atrNow * 0.25)
+        lbl15 := f_draw_chart_signal(lbl15, signal15, "15M", buyBase - atrNow * 0.50, sellBase + atrNow * 0.50)
+        lbl1h := f_draw_chart_signal(lbl1h, signal1h, "1H", buyBase - atrNow * 0.75, sellBase + atrNow * 0.75)
+        lbl4h := f_draw_chart_signal(lbl4h, signal4h, "4H", buyBase - atrNow * 1.00, sellBase + atrNow * 1.00)
